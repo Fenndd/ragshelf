@@ -30,6 +30,7 @@ cloudpickle==3.1.2
 cobble==0.1.4
 colorama==0.4.6
 cryptography==50.0.2
+deprecation==2.1.0
 distro==1.9.0
 docvortex==0.6.22
 et-xmlfile==2.0.0
@@ -64,6 +65,9 @@ json-repair==0.64.9
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 langdetect==1.0.9
+lance-namespace==0.13.0
+lance-namespace-urllib3-client==0.13.0
+lancedb==0.42.1
 latex2mathml==3.81.1
 loguru==0.8.0
 lxml==6.1.3

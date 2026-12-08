@@ -16,6 +16,7 @@ dependencies = [
     "docvortex",
     "faiss-cpu",
     "langdetect",
+    "lancedb",
     "mineru[torch]",
     "numpy",
     "pdfplumber",

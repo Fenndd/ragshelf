@@ -7,6 +7,29 @@ from ragshelf.llm.base import Completion, LLMError, Message, Route, Usage
 
 
 @dataclass
+class FakeEmbedder:
+    """Stable unit vectors derived from UTF-8 bytes, independent of hash seed."""
+
+    dimension: int = 8
+    model_id: str = "fake"
+    revision: str = "test-revision"
+    query_prompt: str = "web_search_query"
+
+    def embed_passages(self, texts):
+        import hashlib
+        import numpy as np
+        vectors = []
+        for text in texts:
+            digest = hashlib.shake_256(text.encode("utf-8")).digest(self.dimension)
+            vector = np.frombuffer(digest, dtype=np.uint8).astype(np.float32) + 1
+            vectors.append(vector / np.linalg.norm(vector))
+        return np.asarray(vectors, dtype=np.float32).reshape(-1, self.dimension)
+
+    def embed_queries(self, texts):
+        return self.embed_passages(texts)
+
+
+@dataclass
 class ChatCall:
     messages: list[Message]
     max_tokens: int
