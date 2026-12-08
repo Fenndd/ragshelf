@@ -72,6 +72,8 @@ def test_search_lifecycle_on_success_and_failure(tmp_path, monkeypatch):
         def unload(self):
             calls.append('unload')
     monkeypatch.setattr(hybrid, 'HarrierEmbedder', ManagedFake)
+    from fakes import FakeReranker
+    monkeypatch.setattr(hybrid, 'Qwen3Reranker', lambda *args: FakeReranker())
     result = search('яблоки', settings, ScriptedChatClient(['language: ru\ntranslation: apples']))
     assert result.query.language == 'ru' and len(result.hits) == 3
     assert calls == ['load', 'unload']
@@ -138,3 +140,88 @@ def test_translation_failure_does_not_load_embedder_and_load_failure_unloads(tmp
     with pytest.raises(RuntimeError, match='load failure'):
         search('apples', settings, ScriptedChatClient(['language: en']))
     assert calls == ['construct', 'load', 'unload']
+
+
+def test_rerank_depth_top_n_provenance_and_english(tmp_path):
+    from ragshelf.retrieve.hybrid import rerank_result
+    from fakes import FakeReranker
+    query = translate_query('яблоки', ScriptedChatClient(['language: ru\ntranslation: apples']))
+    settings = Settings(retrieval={'rerank_depth': 2, 'context_top_n': 1})
+    result = retrieve(query, make_store(tmp_path), FakeEmbedder(), settings)
+    class Observed(FakeReranker):
+        def score(self, query, passages):
+            assert query == 'apples' and len(passages) == 2
+            return [.1, .9]
+    ranked = rerank_result(result, Observed(), settings)
+    assert len(ranked.hits) == 1
+    assert ranked.hits[0].ranks == result.hits[1].ranks
+    assert ranked.hits[0].fused_rank == 2
+    assert ranked.hits[0].reranker_score == .9
+
+
+@pytest.mark.parametrize('settings_route,client_route', [('local', None), ('local', 'local'),
+                                                        ('cloud', 'local'), ('local', 'cloud')])
+def test_local_search_stops_server_before_embedding_and_reranker_failure_unloads(tmp_path, monkeypatch, settings_route, client_route):
+    import ragshelf.retrieve.hybrid as hybrid
+    from fakes import FakeReranker
+    make_store(tmp_path)
+    calls = []
+    class Server:
+        def __init__(self, *args):
+            pass
+        def load(self):
+            calls.append('server-load')
+        def unload(self):
+            calls.append('server-unload')
+    class Embedding(FakeEmbedder):
+        def __init__(self, *args, **kwargs):
+            super().__init__()
+        def load(self):
+            calls.append('embed-load')
+        def unload(self):
+            calls.append('embed-unload')
+    class Scorer(FakeReranker):
+        def __init__(self, *args):
+            pass
+        def load(self):
+            calls.append('rerank-load')
+        def unload(self):
+            calls.append('rerank-unload')
+        def score(self, query, passages):
+            raise RuntimeError('synthetic reranker failure')
+    monkeypatch.setattr(hybrid, 'LocalServer', Server)
+    monkeypatch.setattr(hybrid, 'HarrierEmbedder', Embedding)
+    monkeypatch.setattr(hybrid, 'Qwen3Reranker', Scorer)
+    monkeypatch.setattr('ragshelf.llm.create_chat_client', lambda settings: ScriptedChatClient(['language: en']))
+    with pytest.raises(RuntimeError, match='synthetic'):
+        search('apples', Settings(paths={'index': tmp_path}, llm={'route': settings_route}),
+               ScriptedChatClient(['language: en'], route=client_route) if client_route else None)
+    expected_server = ['server-load', 'server-unload'] if (client_route or settings_route) == 'local' else []
+    assert calls == expected_server + ['embed-load', 'embed-unload', 'rerank-load', 'rerank-unload']
+
+
+@pytest.mark.parametrize('route', ['cloud', 'local'])
+def test_complete_only_injected_client_preserves_protocol_and_owns_transport(tmp_path, monkeypatch, route):
+    import ragshelf.retrieve.hybrid as hybrid
+    from fakes import FakeReranker
+    make_store(tmp_path)
+    events = []
+    class CompleteOnly:
+        def __init__(self):
+            self.script = ScriptedChatClient(['language: en'])
+        def complete(self, *args, **kwargs):
+            return self.script.complete(*args, **kwargs)
+    class Embedding(FakeEmbedder):
+        def __init__(self, *args, **kwargs):
+            super().__init__()
+        def load(self):
+            events.append('load')
+        def unload(self):
+            events.append('unload')
+    client = CompleteOnly()
+    monkeypatch.setattr(hybrid, 'LocalServer', lambda *args: pytest.fail('injected client owns transport'))
+    monkeypatch.setattr(hybrid, 'HarrierEmbedder', Embedding)
+    monkeypatch.setattr(hybrid, 'Qwen3Reranker', lambda *args: FakeReranker())
+    result = search('apples', Settings(paths={'index': tmp_path}, llm={'route': route}), client)
+    assert result.hits and len(client.script.calls) == 1
+    assert events == ['load', 'unload']

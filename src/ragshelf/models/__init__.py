@@ -21,6 +21,5 @@ def release(owner) -> None:
         if _owner is owner:
             _owner = None
     gc.collect()
-    import torch
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    # CUDA adapters own subprocesses; joining them releases the raw context.
+    # Importing torch here initializes a second, parent-side CUDA context.

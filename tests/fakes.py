@@ -6,6 +6,22 @@ from dataclasses import dataclass, field
 from ragshelf.llm.base import Completion, LLMError, Message, Route, Usage
 
 
+class FakeReranker:
+    """Lexical overlap fraction, with stable equal-score behavior in rerank()."""
+
+    def load(self):
+        pass
+
+    def unload(self):
+        pass
+
+    def score(self, query, passages):
+        import re
+        terms = set(re.findall(r"\w+", query.casefold()))
+        return [len(terms & set(re.findall(r"\w+", text.casefold()))) / max(1, len(terms))
+                for text in passages]
+
+
 @dataclass
 class FakeEmbedder:
     """Stable unit vectors derived from UTF-8 bytes, independent of hash seed."""

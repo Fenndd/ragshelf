@@ -128,7 +128,8 @@ def _search(args: argparse.Namespace) -> int:
         dense = stages.dense_rank if stages.dense_rank is not None else "-"
         lexical = stages.lexical_rank if stages.lexical_rank is not None else "-"
         print(f"[{rank}] chunk={stages.chunk_id} document={chunk['doc_id']} page={page} "
-              f"dense_rank={dense} lexical_rank={lexical} fused_rank={rank} rrf={stages.score:.8f}")
+              f"dense_rank={dense} lexical_rank={lexical} fused_rank={hit.fused_rank or rank} rrf={stages.score:.8f}"
+              + (f" reranker={hit.reranker_score:.8f}" if hit.reranker_score is not None else ""))
         print(chunk["text"])
     return 0
 

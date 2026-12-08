@@ -81,7 +81,8 @@ class _HarrierModel:
     def load(self) -> None:
         if self._model is not None:
             return
-        claim(self)
+        if self.device != "cpu":
+            claim(self)
         try:
             import torch
             from sentence_transformers import SentenceTransformer
@@ -171,7 +172,8 @@ class HarrierEmbedder:
         with self._lock:
             if self._info is not None:
                 return
-            claim(self)
+            if self._spec.device != "cpu":
+                claim(self)
             try:
                 self._worker = LocalWorker("ragshelf.embed.worker")
                 self._info = self._worker.request({
@@ -179,7 +181,9 @@ class HarrierEmbedder:
                     "batch_size": self._spec.batch_size, "query_prompt": self.query_prompt,
                     "device": self._spec.device, "model_id": self.model_id,
                 })
-            except Exception:
+            except Exception as error:
+                if getattr(error, "worker", None) is not None:
+                    self._worker = error.worker
                 self.unload()
                 raise
 

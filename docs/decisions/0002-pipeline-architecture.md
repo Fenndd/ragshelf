@@ -63,6 +63,107 @@ R2 requires multilingual support and R6 requires automatic title, authors, year 
 
 A lifecycle manager loads one model at a time and frees VRAM after use. Ingestion runs stage by stage over the whole batch (parse all, then embed all). The local-mode swap strategy (llama-server for translation and generation vs. embedder and reranker) is measured in T013 and recorded here before it is fixed.
 
+#### T013 local strategy measurements — 2026-12-08
+
+The implementation candidate is sequential GPU swapping: an owned llama-server
+translates, exits before Harrier loads, then Harrier exits before Qwen3-Reranker
+loads. The reranker exits before generation restarts the server. Each Python
+model runs in an owned local worker whose exit releases its CUDA context; the
+parent registry does not initialize CUDA. CPU adapters do not acquire the GPU
+registry. This strategy choice follows the measurements below; it does not
+constitute final task acceptance or verify the unresolved no-spill criterion.
+
+On Windows, workers and the owned native server are created atomically in a
+private, noninheritable Job Object with kill-on-close and no breakaway flags.
+`CreateProcessW` uses `PROC_THREAD_ATTRIBUTE_JOB_LIST` and an explicit standard
+handle inheritance list; the job handle is excluded. Cleanup terminates and
+drains the job even if its initial process already exited. A failed drain keeps
+the adapter and GPU claim for retry. The creation-time association avoids the
+[suspended-process assignment crash window](https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812/).
+The guarantee covers normally created descendants of these trusted processes,
+not external GPU applications or service-mediated launches. Non-Windows workers
+retain the previous direct-child subprocess behavior; no equivalent tree/crash
+guarantee is claimed there.
+
+The local venv executable is a uv 0.13.8 trampoline, rather than the official
+CPython venv launcher initially considered during investigation. The observed
+180-second timeout already removed its established worker; no orphan was
+reproduced. However, the matching [uv launch code](https://github.com/astral-sh/uv/blob/0.13.8/crates/uv-trampoline/src/bounce.rs#L358)
+starts its child before job assignment and acknowledges a forced-termination
+gap. The new outer job addresses the stronger startup/descendant/owner-crash
+ownership requirement without reconstructing the venv or changing model settings.
+
+The reproducible harness is `python -m ragshelf.models.benchmark <restart|cpu>
+<new-output-directory>`, using the project venv. It opens no document library or
+index and uses no cloud service. The fixture asks in Russian how plants convert
+sunlight into energy; 50 synthetic passages cycle between photosynthesis, Roman
+roads/aqueducts, and bread fermentation. Each passage repeats its fact to 500
+Qwen tokenizer tokens; top eight passages form the generation context. Both
+models use bf16; CPU means CPU Harrier and reranker while the GPU LLM remains
+loaded. The server uses the ADR 0001 16,384-token, one-slot command unchanged.
+
+| Stage (seconds) | Sequential GPU restart | CPU embed/rerank, resident GPU LLM |
+| --- | ---: | ---: |
+| Start translation server | 7.209 | Completed; stage duration not retained in failed exploratory run |
+| Translate | 1.077 | Completed |
+| Stop server and load Harrier worker | 16.890 | CPU worker loaded; LLM retained |
+| Embed one query | 0.631 | Completed |
+| Unload Harrier worker | 1.724 | Completed |
+| Load Qwen3 worker | 12.703 | Completed |
+| Rerank 50 × 500-token passages | 2.440 | Failed at the 180-second RPC deadline |
+| Unload Qwen3 worker | 1.324 | Timeout cleanup completed |
+| Start generation server | 6.840 | Not reached |
+| Generate (4,051 prompt / 38 completion tokens) | 2.967 | Not reached |
+| Full successful path | **53.803** | **Not completed** |
+
+These are one-run observations on this laptop, not throughput estimates. The
+restart run excludes four explicit two-second loaded-idle telemetry holds
+(8.002 seconds total) and excludes final shutdown. The Harrier load stage
+includes stopping the translation server. Cold Python/model startup dominates
+the successful path. The final restart uses the atomic Windows job boundary;
+the earlier pre-boundary restart path was 55.276 seconds, and the CPU attempt
+also preceded that boundary. These runs do not isolate the boundary's overhead;
+the CPU strategy was rejected for the interactive path after its bounded failure,
+not assigned an invented successful latency. CPU float32 and other thread/batch
+settings were not evaluated.
+
+The final restart run sampled `nvidia-smi` total GPU memory approximately every
+0.25 seconds plus command latency: 184 observations, 25 impossible WDDM values
+outside 0–6,144 MiB marked invalid. The largest valid observation was **5,406
+MiB (5.279 GiB)**; initial observations were 819–825 MiB. Valid samples alone cannot
+fill the invalid intervals. Windows CIM `GPUProcessMemory` counters also sampled
+only owned process roots and their descendants, including the actual Python
+interpreters beneath Windows venv launchers. The sampler waits 0.5 seconds after
+each query; the effective interval includes CIM query time. It returned 21
+per-process observations without query errors. Local/NonLocal and
+Dedicated/Shared readings agreed in these observations.
+
+| Owned stage | Peak dedicated/local MiB | Shared/non-local idle → inference MiB | Samples |
+| --- | ---: | ---: | ---: |
+| Translation llama-server | 5,248.957 | 104 → 104 | 3 |
+| Harrier actual interpreter | 1,300.867 | 74 → 78 | 5 |
+| Qwen3 actual interpreter | 1,510.867 | 74 → 78 | 6 |
+| Generation llama-server | 5,250.957 | 104 → 104 | 7 |
+
+The CPU attempt yielded 377 resident-server Windows observations, with peaks
+5,248.957 MiB dedicated and 104 MiB shared. Its old sampler did not yet enumerate
+worker descendants, so those counters cover the server only. Of its 628 NVIDIA
+observations, 608 were invalid; no reliable complete CPU-path GPU peak is claimed.
+The owned server and both Python worker processes exited after the timeout.
+
+Counter values are interpreted as bytes, consistent with Microsoft's
+[WDDM memory accounting explanation](https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/),
+then divided by 1,048,576 for MiB. Shared-system-memory allocations can be normal
+host allocations; their presence alone does not establish pressure-induced VRAM
+spill. The LLM's shared/non-local reading did not grow between loaded-idle and
+inference samples, but the counters cannot distinguish every allocation's cause
+or exclude unsampled transient migration. Therefore the measured dedicated peaks
+are below 6 GiB, while **absence of shared-memory spill remains unverified**.
+T013 criterion 3 remains open; its VRAM/no-spill requirement is unchanged.
+Content-free run artifacts are local at `.agent-local/t013/restart-boundary/` and
+`.agent-local/t013/cpu-1/`; these ignored logs are not repository evidence by
+themselves, so the method, figures, failure, and limitations are recorded here.
+
 ## Prototype review
 
 What changes and why, by module (state of commit `e4af34f`):
