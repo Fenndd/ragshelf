@@ -1,0 +1,60 @@
+{
+  "autoCompactWindow": 300000,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$CLAUDE_PROJECT_DIR/.claude/hooks/usage_guard.py\"; o=$(python -I -S \"$g\" 2>/dev/null) || o=$(python3 -I -S \"$g\" 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$CLAUDE_PROJECT_DIR/.claude/hooks/usage_guard.py\"; o=$(python -I -S \"$g\" 2>/dev/null) || o=$(python3 -I -S \"$g\" 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$CLAUDE_PROJECT_DIR/.claude/hooks/usage_guard.py\"; o=$(python -I -S \"$g\" 2>/dev/null) || o=$(python3 -I -S \"$g\" 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$CLAUDE_PROJECT_DIR/.claude/hooks/usage_guard.py\"; o=$(python -I -S \"$g\" 2>/dev/null) || o=$(python3 -I -S \"$g\" 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$CLAUDE_PROJECT_DIR/.claude/hooks/usage_guard.py\"; o=$(python -I -S \"$g\" 2>/dev/null) || o=$(python3 -I -S \"$g\" 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

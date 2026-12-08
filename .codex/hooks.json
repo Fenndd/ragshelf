@@ -1,0 +1,64 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/usage_guard.py\"; o=$(python3 -I -S \"$g\" --client codex 2>/dev/null) || o=$(python -I -S \"$g\" --client codex 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "commandWindows": "python -I -S .claude/hooks/usage_guard.py --client codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/usage_guard.py\"; o=$(python3 -I -S \"$g\" --client codex 2>/dev/null) || o=$(python -I -S \"$g\" --client codex 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "commandWindows": "python -I -S .claude/hooks/usage_guard.py --client codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/usage_guard.py\"; o=$(python3 -I -S \"$g\" --client codex 2>/dev/null) || o=$(python -I -S \"$g\" --client codex 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "commandWindows": "python -I -S .claude/hooks/usage_guard.py --client codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/usage_guard.py\"; o=$(python3 -I -S \"$g\" --client codex 2>/dev/null) || o=$(python -I -S \"$g\" --client codex 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "commandWindows": "python -I -S .claude/hooks/usage_guard.py --client codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "g=\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/usage_guard.py\"; o=$(python3 -I -S \"$g\" --client codex 2>/dev/null) || o=$(python -I -S \"$g\" --client codex 2>/dev/null) || o=; printf %s \"$o\"; exit 0",
+            "commandWindows": "python -I -S .claude/hooks/usage_guard.py --client codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

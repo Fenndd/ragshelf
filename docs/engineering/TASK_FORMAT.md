@@ -72,7 +72,7 @@ Decisions this task needs from the user or from another document. Write "None" i
 
 ## Result
 
-Filled in when implementation is complete: what was done, changed files, checks run and their outcome (verified / not verified / failed), limitations, and, if delegated, the tier, model, and effort used. Record acceptance separately: who accepted the result and when, or the explicit prior authorization and the evidence that its conditions were met. Record any explicit instruction allowing dependent work before acceptance, with its scope and the prerequisite's actual state.
+Filled in when implementation is complete and kept current: it describes the task's present state, not the history of reaching it. Include a short summary of what was done, changed files, the outcome of each acceptance criterion (verified / not verified / failed) with its evidence, limitations, and, if delegated, the tier, model, and effort used. For a `partial` task, list each open item, why it is open, and what would close it. When a later review or correction changes a fact, edit the affected statement in place instead of adding a dated section beside it; Git history and review reports keep the history. Record acceptance separately: who accepted the result and when, or the explicit prior authorization and the evidence that its conditions were met.
 ```
 
 ### Front Matter Fields
@@ -83,29 +83,40 @@ Filled in when implementation is complete: what was done, changed files, checks 
 | `title` | Short imperative title; matches the heading and the roadmap entry. |
 | `milestone` | The milestone the task belongs to. |
 | `status` | One of the statuses below. |
-| `depends_on` | Identifiers of tasks that must be accepted (`done`) before this one can start, unless an explicit user instruction permits continuation before acceptance as described below. List only real dependencies: an output this task needs, or a change it builds on. |
+| `depends_on` | Identifiers of tasks whose outputs this task consumes or whose changes it builds on. List only real dependencies, not preferred order. When a dependency is satisfied is described in [Order and Parallelism](#order-and-parallelism). |
+| `accept_before_dependents` | Optional; `true` when dependents must wait for the user's acceptance of this task. Set it during planning for results that are costly to rework once built on, such as requirements, decision records, contracts, or designs, or when the user asks. Omitted means `false`. |
 | `area` | Implementation paths or glob patterns assigned to the task's worker, for example `src/auth/**`, plus its task file when that worker is assigned to edit it. State them precisely enough to check parallel editing boundaries. Shared `ROADMAP.md` and `STATUS.md` are owned by the main agent and are not automatically part of every worker's area. |
 
 ### Statuses
 
 | Status | Meaning |
 | --- | --- |
-| `planned` | Defined, but a dependency is not accepted and has no explicit continuation instruction, or an open question is unresolved. |
-| `ready` | All dependencies are accepted (`done`), or explicitly authorized for continuation before acceptance, and there are no open questions. |
+| `planned` | Defined, but a dependency is not yet satisfied or an open question is unresolved. |
+| `ready` | All dependencies are satisfied and there are no open questions. |
 | `in_progress` | Work has started. |
-| `blocked` | Work started but cannot continue; the reason is recorded in the task and in `STATUS.md`. |
-| `review` | Implementation is complete, evidence and limitations are recorded, and acceptance is pending. User acceptance is the default. |
-| `done` | Acceptance criteria met, checks recorded in Result, and accepted by the user or under explicit prior acceptance authority whose conditions are met and recorded. |
+| `blocked` | Work started but stopped without a usable result; the reason is recorded in the task and in `STATUS.md`. |
+| `partial` | The agent finished what it could and verified it, and the result is usable, but an acceptance criterion is unmet or partly met, a required check could not be run, or a blocker remains. Result lists each open item. |
+| `review` | Every acceptance criterion is met, every required check has run and passed, and nothing blocks the result. It awaits the user's acceptance. |
+| `done` | Accepted by the user, or under explicit prior acceptance authority whose conditions are met and recorded. |
 | `cancelled` | Will not be done; the reason is recorded in the task. The identifier stays reserved. |
+
+When implementation stops, choose the status by answering in order:
+
+1. Are all acceptance criteria met and all required checks run and passed, with no blocker? Then `review`.
+2. Otherwise, is there a usable, verified result whose open items are listed in Result? Then `partial`.
+3. Otherwise, `blocked`.
 
 When a status changes, the main agent keeps the task's front matter and its roadmap entry consistent in the integration change. A worker may update its assigned task file or return a proposed status, but must not concurrently edit the shared roadmap. Each task file has one writer at a time; the main agent integrates final facts after the writer hands it back.
 
-Implementation completion moves a task to `review`, not automatically to `done`. A general request to implement work is not acceptance authority. Independent review is evidence, not acceptance. If acceptance was explicitly authorized in advance, record the user instruction, its scope and conditions, and how those conditions were met before marking `done`.
+Implementation completion moves a task to `review` or `partial`, not automatically to `done`. A `partial` task returns to `in_progress` when its open items are worked on; the user may also accept it as `done` with its listed open items, or move them into new tasks. A general request to implement work is not acceptance authority. Independent review is evidence, not acceptance. If acceptance was explicitly authorized in advance, record the user instruction, its scope and conditions, and how those conditions were met before marking `done`.
 
 ## Order and Parallelism
 
 - A task can start only when it is `ready`.
-- Starting dependent work before acceptance requires an explicit user continuation instruction. Record that instruction and its scope in the prerequisite and dependent task records; keep the prerequisite's actual status, such as `review`. This exception permits the stated continuation, not acceptance or blanket continuation of the backlog.
+- A dependency is satisfied when it is `done`, or when it is `review` and does not have `accept_before_dependents: true`. The user's acceptance check runs in parallel with dependent work.
+- A `partial` dependency satisfies a dependent only if the dependent does not consume any of its open items. Record this in one line in the dependent task's Scope, naming the prerequisite and the open items it does not need.
+- The user may let a dependent start past `accept_before_dependents` or past open items it consumes. Record that instruction, with its scope, in the dependent task's Scope.
+- If the user rejects a prerequisite or changes its result, re-check the dependents that started on it and record which ones are affected.
 - Two `ready` tasks may run in parallel only if neither depends on the other, directly or through other tasks, and their `area` patterns do not overlap. If either `area` is empty or unclear, run them sequentially.
 - Workers edit their assigned areas only. The main agent serializes shared roadmap and current-status updates, so those bookkeeping files do not create an artificial overlap between independent worker areas. Any other shared file still needs a single writer or sequential integration.
 - The order of tasks in `ROADMAP.md` is the default order among `ready` tasks. Dependencies, not list position, decide what is allowed.
@@ -127,9 +138,38 @@ Exit criteria:
 | [T001](tasks/T001-slug.md) | Short imperative title | — | planned |
 ```
 
+## STATUS.md Layout
+
+`STATUS.md` describes the present. Rewrite it rather than append to it: replace sections whose facts changed, and remove resolved items and finished-run narratives once their facts live in task files, `ROADMAP.md`, decision records, or Git. Do not keep superseded history sections. Its length follows the amount of current work; when detail grows, move it to the owning record and link to it.
+
+```markdown
+# Status
+
+Updated: YYYY-MM-DD
+
+## Current Focus
+
+Active milestone, tasks in progress, and who works on them.
+
+## Waiting on the User
+
+Decisions, reviews, and external actions needed, each linked to its owning record.
+
+## Obstacles
+
+What blocks progress and why.
+
+## Next Step
+
+The next concrete action.
+```
+
 ## Rules
 
 - Acceptance criteria must be observable. Words such as "works well", "clean", or "robust" are not criteria unless they are tied to a check.
 - A task does not introduce new requirements or decisions. If planning or implementation reveals one, record it as an open question and resolve it in the owning document first.
 - Changing a task's goal, scope, or acceptance criteria after it is `ready` is a planning change: record the reason in the task and update dependents if they are affected.
+- When a confirmed decision or requirement changes, update the task files it affects in the same change, or at the latest before any of them starts. Where a task file disagrees with a newer confirmed decision, the decision wins; record the discrepancy and correct the task before work relies on it.
+- A task's acceptance criteria must be achievable from its own scope and the outputs of its dependencies. They must not require results of tasks that depend on it, directly or through other tasks.
+- Plan so that work agents can do is not held behind work only the user can do. Put user-only steps, such as decisions, external accounts or credentials, deployment, real devices, or manual acceptance checks, into their own tasks or clearly marked criteria, and make only the tasks that consume their outcome depend on them.
 - Finished tasks keep their Result section; do not delete task files to tidy the folder.

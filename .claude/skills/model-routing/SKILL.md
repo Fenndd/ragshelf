@@ -7,4 +7,4 @@ description: Delegate coherent engineering results, schedule parallel or sequent
 
 Read the canonical [.agents/skills/model-routing/SKILL.md](../../../.agents/skills/model-routing/SKILL.md), then follow its shared policy and the Claude Code model table. The canonical skill owns the workflow; this adapter adds no separate tier rules.
 
-Launch the selected roleless preset from `.claude/agents/` by agent type without per-call model/effort overrides. Check effective settings as described in the policy when the client exposes them. Active session rules take precedence.
+Launch the selected preset (a roleless tier preset, or a predeclared role preset for its recurring task) from `.claude/agents/` by agent type without per-call model/effort overrides. Check effective settings as described in the policy when the client exposes them. Active session rules take precedence.

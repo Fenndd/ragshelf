@@ -71,3 +71,6 @@ dist/
 *.log
 .coverage
 htmlcov/
+
+# Local agent logs, observations, and checkpoints (never commit).
+.agent-local/

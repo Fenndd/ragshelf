@@ -1,6 +1,19 @@
 # Optional destination .codex/config.toml fragment. Merge, never overwrite.
 # Verify these keys are supported and the destination trusts project settings.
-# This sets executor defaults only; explicit routing still selects exceptions.
+# Threads compact at about 300k tokens instead of near the model window.
+# [agents] sets executor defaults only; explicit routing still selects exceptions.
+model_auto_compact_token_limit = 300000
+
 [agents]
 default_subagent_model = "gpt-6.1-sol"
 default_subagent_reasoning_effort = "medium"
+
+# The orchestrator blocks on wait_agent instead of polling with sleep: the
+# sleep tool is off and a wait lasts 5-30 minutes unless an agent reports
+# earlier (it returns at the first mailbox update).
+[features]
+sleep_tool = false
+
+[features.multi_agent_v2]
+min_wait_timeout_ms = 300000
+default_wait_timeout_ms = 1800000
