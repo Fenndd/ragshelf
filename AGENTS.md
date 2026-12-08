@@ -7,6 +7,7 @@
 - Do not present drafts and assumptions as requirements. Do not change the meaning of the original specification; record clarifications separately.
 - Check the current state of files and Git before making changes. Preserve other people's unfinished work.
 - Carry out the authorized task yourself. Clarify material uncertainty that affects the result; do not ask again for permission that has already been granted.
+- The autonomous orchestrator delegates all implementation, editing, testing, and fixes to subagents, and coordinates independent review and resource-efficient execution.
 
 ## Task Context
 

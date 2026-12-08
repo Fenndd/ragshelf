@@ -35,11 +35,11 @@ Exit criteria:
 | --- | --- | --- | --- |
 | [T005](tasks/T005-document-scan-and-parse-cache.md) | Add the document scan and the parse cache | T003 | done |
 | [T006](tasks/T006-document-model-and-metadata.md) | Build the document model and metadata extraction | T005 | done |
-| [T007](tasks/T007-structure-aware-chunker.md) | Implement the structure-aware chunker | T006 | planned |
+| [T007](tasks/T007-structure-aware-chunker.md) | Implement the structure-aware chunker | T006 | in_progress |
 | [T008](tasks/T008-embedder-and-index-store.md) | Add the embedder and the versioned index store | T007 | planned |
 | [T009](tasks/T009-ingest-command.md) | Wire the ingest command and remove the replaced prototype | T008 | planned |
 
-T005 was accepted by the user on 2026-11-18 after all five acceptance criteria were verified (including the migration cleanup). T006 started on that date. See [T005 Result](tasks/T005-document-scan-and-parse-cache.md#result).
+T005 was accepted by the user on 2026-11-18 after all five acceptance criteria were verified (including the migration cleanup). T006 was accepted on 2026-11-19. T007 started on 2026-12-08 under the user's authorization to continue autonomously through delegated execution. See [T005 Result](tasks/T005-document-scan-and-parse-cache.md#result) and [T006 Result](tasks/T006-document-model-and-metadata.md#result).
 
 ## M3 — Retrieval with an evaluation baseline
 
