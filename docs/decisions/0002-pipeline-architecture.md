@@ -88,3 +88,41 @@ What changes and why, by module (state of commit `e4af34f`):
 - Removed dependencies: `faiss-cpu`, `hdbscan`, `langdetect`, `pdfplumber`, `pymupdf`, `tiktoken`, and `scikit-learn` if nothing else needs it. Removing `faiss-cpu` and `hdbscan` also removes the reason Python 3.15 is blocked (README); that is rechecked after removal, not assumed.
 - Between T009 and T019 the Streamlit app does not work; the CLI is the interface.
 - Existing outputs in `data/library/article_*` are incompatible (ADR 0001) and are migrated in T005 after the user confirms it.
+
+## T007 technical clarification — 2026-12-08
+
+The orchestrator selected this clarification under the user's delegated technical
+decision authority while implementing T007. The original decision above is kept
+as history. Its document-wide ordinal ID conflicts with T007's section-local ID
+stability when an edit adds or removes chunks; this clarification supersedes that
+ID formula, without changing document identity or incremental re-ingestion.
+
+Chunk IDs are `<doc_id>#<section_key>:<local_ordinal>-<first 8 hex of sha256(text)>`.
+The document-wide `ordinal` remains a separate integer for reading order. Both
+ordinals start at zero. A section key is `s-` plus the first 16 hex characters of
+SHA-256 over UTF-8 compact JSON of its heading ancestry, represented as ordered
+`[level, text, duplicate_sibling_occurrence]` entries. Occurrences start at zero
+and count equal headings under the same ancestry; JSON preserves otherwise
+ambiguous punctuation and boundaries. Text before the first heading uses the
+reserved key `preamble`. A group formed by merging small adjacent sections uses
+`g-` plus the first 16 hex of SHA-256 over compact JSON of the ordered member keys.
+Local ordinals count chunks within that section or merged group.
+
+ID locality is conditional on unchanged heading ancestry, duplicate occurrence,
+and merge-group membership. A body edit that changes the chunk count in one
+section/group does not change IDs in other unchanged groups. Renaming a heading
+changes its descendants' section keys; inserting an equal sibling can renumber
+later equal siblings. Crossing the small-section merge threshold can change IDs
+in the affected groups and their merged neighbours. These are explicit identity
+boundaries rather than a promise of unconditional section locality.
+
+T007 serializes the normalized body as block texts joined by two newlines,
+including headings and excluding the separately stored references. Chunk offsets
+and removable overlap prefixes address that serialization. Token targets and
+maximums count `text` with the local harrier tokenizer, without special tokens;
+`embedded_token_count` separately measures heading-prefixed text. T008 must budget
+that prefix and model-specific special tokens before embedding. A merged group's
+display heading path is its first member's path; every heading remains in its
+body text. Captions stay whole; if a caption alone exceeds the maximum, chunking
+fails explicitly, since T007 permits oversize exceptions only for a single table,
+equation, or code block.

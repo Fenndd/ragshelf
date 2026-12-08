@@ -59,7 +59,22 @@ def _inspect(args: argparse.Namespace) -> int:
     _robust_output()
     try:
         settings = load_settings()
-        if args.all:
+        if args.chunks:
+            from ragshelf.chunking import HarrierTokenizer, chunk_document, format_chunk_stats
+
+            counter = HarrierTokenizer(settings.models.embedder_path)
+            if args.all:
+                results = load_library(settings)
+                chunks = [chunk for result in results if result.document is not None
+                          for chunk in chunk_document(result.document, settings.chunking, counter)]
+                failed = sum(result.document is None for result in results)
+                text = (f"Documents: {len(results) - failed} loaded, {failed} failed\n"
+                        + format_chunk_stats(chunks))
+                status = 1 if failed else 0
+            else:
+                document = load_source(settings, find_source(settings, args.doc_id))
+                text, status = format_chunk_stats(chunk_document(document, settings.chunking, counter)), 0
+        elif args.all:
             results = load_library(settings)
             text, status = format_table(results), 1 if any(r.document is None for r in results) else 0
         else:
@@ -110,6 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "inspect":
             subparser.add_argument("doc_id", nargs="?", help="Library-relative path of the document.")
             subparser.add_argument("--all", action="store_true", help="Print a table for every library document.")
+            subparser.add_argument("--chunks", action="store_true", help="Print content-free chunk token statistics.")
             subparser.set_defaults(handler=_inspect)
             continue
         # Placeholder until the subcommand defines its arguments: takes positional
