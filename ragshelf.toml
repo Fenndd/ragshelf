@@ -46,6 +46,9 @@
 # rerank_depth = 50
 # context_top_n = 8
 
+[context]
+# max_tokens = 4096
+
 [llm]
 # route = "cloud"             # "cloud" or "local"
 # cloud_provider = "deepseek" # "deepseek" or "openrouter"

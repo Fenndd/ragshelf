@@ -87,6 +87,20 @@ def test_the_tracked_toml_file_changes_no_default(no_toml):
     assert load_settings() == load_settings(no_toml)
 
 
+def test_context_budget_default_toml_and_environment(tmp_path, no_toml, monkeypatch):
+    assert load_settings(no_toml).context.max_tokens == 4096
+    toml = write_toml(tmp_path, '[context]\nmax_tokens = 1234\n')
+    assert load_settings(toml).context.max_tokens == 1234
+    monkeypatch.setenv('RAGSHELF_CONTEXT__MAX_TOKENS', '567')
+    assert load_settings(toml).context.max_tokens == 567
+
+
+@pytest.mark.parametrize('value', [0, -1])
+def test_context_budget_must_be_positive(tmp_path, value):
+    with pytest.raises(ValidationError):
+        load_settings(write_toml(tmp_path, f'[context]\nmax_tokens = {value}\n'))
+
+
 # Criterion 2: precedence.
 
 

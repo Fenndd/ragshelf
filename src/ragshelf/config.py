@@ -112,6 +112,10 @@ class RetrievalConfig(_Section):
     context_top_n: int = Field(default=8, gt=0)
 
 
+class ContextConfig(_Section):
+    max_tokens: int = Field(default=4096, gt=0)
+
+
 class ProviderPreferences(_Section):
     """OpenRouter provider routing preferences (ADR 0001)."""
 
@@ -173,6 +177,7 @@ class Settings(BaseSettings):
     models: ModelsConfig = ModelsConfig()
     chunking: ChunkingConfig = ChunkingConfig()
     retrieval: RetrievalConfig = RetrievalConfig()
+    context: ContextConfig = ContextConfig()
     llm: LLMConfig = LLMConfig()
 
     @classmethod
