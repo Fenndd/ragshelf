@@ -7,7 +7,7 @@ import pytest
 from ragshelf.cli import main
 
 SUBCOMMANDS = ["ingest", "search", "ask", "eval", "inspect"]
-PLACEHOLDERS = ["ingest", "search", "ask", "eval"]
+PLACEHOLDERS = ["search", "ask", "eval"]
 
 
 def test_help_lists_the_subcommands(capsys):

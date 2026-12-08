@@ -109,3 +109,32 @@ def test_empty_vocabulary_has_no_artificial_terms_and_keeps_real_ids(tmp_path):
     reopened = IndexStore.open_current(tmp_path)
     assert {r["id"] for r in reopened.rows()} == {punctuation.id, real.id}
     assert [id for id, _ in reopened.lexical_search("ragshelfemptytoken")] == [real.id]
+
+
+def test_deferred_publication_and_explicit_reactivation(tmp_path):
+    first = IndexStore(tmp_path, manifest())
+    first.upsert("a.txt", [chunk()], FakeEmbedder())
+    second = IndexStore(tmp_path, manifest(configuration_hash="other"), activate_on_publish=False)
+    second.upsert("b.txt", [chunk("b.txt")], FakeEmbedder())
+    assert IndexStore.open_current(tmp_path).index_id == first.index_id
+    assert len(second.rows()) == 1
+    second.activate()
+    assert IndexStore.open_current(tmp_path).index_id == second.index_id
+    first.activate()
+    assert IndexStore.open_current(tmp_path).index_id == first.index_id
+    second.delete("b.txt")
+    assert IndexStore.open_current(tmp_path).index_id == first.index_id
+    second.activate()
+    assert IndexStore.open_current(tmp_path).rows() == []
+
+
+def test_cannot_activate_unpublished_or_mismatched_version(tmp_path):
+    store = IndexStore(tmp_path, manifest(), activate_on_publish=False)
+    with pytest.raises(ValueError, match="unpublished"):
+        store.activate()
+    assert not (tmp_path / "current").exists()
+    store.delete("")
+    (store.path / "manifest.json").write_text("{}")
+    with pytest.raises(ValueError, match="mismatched"):
+        store.activate()
+    assert not (tmp_path / "current").exists()

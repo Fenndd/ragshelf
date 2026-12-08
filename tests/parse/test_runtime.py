@@ -10,14 +10,22 @@ import pytest
 
 @pytest.mark.slow
 def test_installed_mineru_pdf_html_and_second_cli_run(tmp_path):
-    import pymupdf
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
     library = tmp_path / "library"
     library.mkdir()
-    with pymupdf.open() as document:
-        page = document.new_page()
-        page.insert_text((72, 72), "Synthetic parse fixture. Water freezes at zero degrees Celsius.")
-        document.save(library / "synthetic.pdf")
+    document = PdfWriter()
+    page = document.add_blank_page(width=612, height=792)
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"),
+                            NameObject("/Subtype"): NameObject("/Type1"),
+                            NameObject("/BaseFont"): NameObject("/Helvetica")})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({
+        NameObject("/F1"): document._add_object(font)})})
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F1 12 Tf 72 720 Td (Synthetic parse fixture. Water freezes at zero degrees Celsius.) Tj ET")
+    page[NameObject("/Contents")] = document._add_object(stream)
+    document.write(library / "synthetic.pdf")
     (library / "synthetic.html").write_text(
         "<html><body><h1>Synthetic parse fixture</h1><p>Water freezes at zero degrees Celsius.</p></body></html>",
         encoding="utf-8")

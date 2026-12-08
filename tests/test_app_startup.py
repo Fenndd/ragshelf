@@ -47,6 +47,7 @@ def test_app_initializes_model_environment_before_library_imports():
         # Import the actual entry point, including its real transitive imports.
         # No upload or button event is supplied, so no model should be loaded.
         import ragshelf.app.streamlit_app
+        assert not any(name.startswith(("ragshelf.store", "ragshelf.embeddings", "ragshelf.loaders", "ragshelf.processing")) for name in sys.modules)
         sys.setprofile(None)
         from huggingface_hub import constants
 

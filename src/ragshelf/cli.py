@@ -30,7 +30,19 @@ def _not_implemented(args: argparse.Namespace) -> int:
 
 def _ingest(args: argparse.Namespace) -> int:
     if not args.parse_only:
-        return _not_implemented(args)
+        from ragshelf.config import load_settings
+        from ragshelf.ingest import ingest_library
+
+        try:
+            report = ingest_library(load_settings())
+        except Exception as exc:
+            print(f"ragshelf ingest: {type(exc).__name__}; ingestion failed", file=sys.stderr)
+            return 1
+        print(f"Ingest complete: {report.added} added, {report.updated} updated, "
+              f"{report.removed} removed, {report.skipped} skipped, {report.failed} failed; "
+              f"{report.parsed} parsed, {report.embedded} embedded chunks.")
+        print("Stage seconds: " + ", ".join(f"{name}={seconds:.3f}" for name, seconds in report.timings.items()))
+        return 1 if report.failed else 0
     from ragshelf.config import load_settings
     from ragshelf.parse import parse_library
 

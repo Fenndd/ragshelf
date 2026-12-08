@@ -4,11 +4,13 @@ The repository-root `data/` directory holds local documents and everything deriv
 
 | Path | Contents |
 | --- | --- |
-| `library/` | Originals, scanned recursively by `ragshelf ingest --parse-only`. A sidecar is named `<complete original filename>.metadata.json`, for example `original.pdf.metadata.json`. JSON sidecars are not parsed as originals. T005 migration placed 21 unique PDFs and 21 byte-preserved sidecars at the root. |
+| `library/` | Originals, scanned recursively by `ragshelf ingest` (or `--parse-only`). A sidecar is named `<complete original filename>.metadata.json`, for example `original.pdf.metadata.json`. JSON sidecars are not parsed as originals. T005 migration placed 21 unique PDFs and 21 byte-preserved sidecars at the root. |
 | `cache/parse/<content-sha256>/<parser-key>/` | Reusable parse bundles: `markdown.md`, `content_list.json`, `manifest.json`, and any materialized assets. |
 | `cache/parse/.parse.lock` | Operating-system lock used to serialize parsing batches. |
 | `inbox/<N>/`, `library/article_<N>/` | Retired prototype paths. The user manually removed the 35 empty directories; their absence was verified on 2026-11-18. |
-| `index/` | Reserved for persisted vector indexes; full indexing is [T009](../tasks/T009-ingest-command.md). |
+| `index/` | Versioned LanceDB/BM25 snapshots; `current` contains the active manifest-derived index ID. `.ingest.lock` serializes complete ingestion batches and `.writer.lock` serializes individual store mutations. |
+| `index/<index-id>/` | `manifest.json`, `HEAD` naming the published generation, `ingest-state.json` with versioned document fingerprints and chunk IDs, and retained `generations/<generation-id>/`. |
+| `index/<index-id>/generations/<generation-id>/` | `dense/` LanceDB table, `chunk_ids.json`, and `bm25/` lexical index (or `bm25-empty.json` when every chunk has an empty token vocabulary). Empty libraries need no BM25 artifact. |
 | `raw/` | Collected originals not yet queued for ingestion; excluded from the T005 migration. |
 | `experiments/chunking/` | Per-document outputs of the removed prototype script `chunk_experiment.py`, kept as reference; excluded from the T005 migration. |
 | `experiments/problem-cases/` | Documents on which extraction, reference splitting, or clustering failed, grouped by the problem observed; excluded from the T005 migration. |
@@ -27,4 +29,4 @@ A miss parses a snapshot in a temporary sibling workspace and publishes a comple
 
 The approved file migration verified all 42 retained file hashes (21 PDFs and 21 metadata sidecars), then removed four duplicate original/metadata pairs, 12 prototype-derived files, and the empty old index manifest. The retained files total 24,002,856 bytes; removed files total 4,082,110 bytes. Fingerprints of `raw/`, `experiments/`, and the remaining `index/` state were unchanged. After automatic approval review blocked agent deletion, the user manually removed the 31 `inbox/<N>/` and four `library/article_<N>/` empty directories. Verification on 2026-11-18 confirmed that all 35 paths are absent, all 42 retained hashes still match the original migration evidence, and all 21 documents remain cache hits. Migration criterion 4 is verified.
 
-The prototype store expects the retired `article_<N>/` document inputs and is no longer usable over this migrated layout. Its replacement and removal remain part of [T009](../tasks/T009-ingest-command.md); T005 supplies parsing, not a searchable index.
+T009 replaces the prototype store and removes its loaders, processing, embeddings, and store modules. Full ingestion uses the migrated originals in place and preserves originals and sidecars. Document receipts combine source and sidecar hashes, validated parse-bundle identity, model revision, and the index manifest; they are saved after index publication, so an interrupted run may repeat work but cannot mark unpublished work as complete. Ingestion defers changing `current` until the requested version completes successfully, including skip-only reactivation of an existing version. Failed candidates remain resumable without replacing a different active version; successful mutations within an already active version are individually atomic, not rolled back as a batch. Old parse bundles and index generations are retained; cleanup is not automatic.

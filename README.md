@@ -2,7 +2,7 @@
 
 Retrieval-augmented generation (RAG) over a personal library of text documents.
 
-The project began as an unfinished prototype of a knowledge base of scientific articles. It is being turned into a general RAG project for PDF and other text documents. The new parse-only ingestion stage scans originals and caches local MinerU output. Indexing, retrieval, and the interface still contain prototype code and are replaced by later roadmap tasks.
+The project began as an unfinished prototype of a knowledge base of scientific articles. It is being turned into a general RAG project for PDF and other text documents. The ingestion pipeline scans originals, reuses local parse caches, normalizes documents, chunks with the harrier tokenizer, and persists harrier vectors and BM25. Retrieval and generation are developed in later roadmap tasks. The Streamlit app is unavailable until T019; use the CLI.
 
 ## Layout
 
@@ -10,10 +10,11 @@ The project began as an unfinished prototype of a knowledge base of scientific a
 | --- | --- |
 | `src/ragshelf/` | The Python package. |
 | `src/ragshelf/parse/` | Document scan, content hashes, local MinerU adapter, and checksummed parse cache. |
-| `src/ragshelf/loaders/` | Text extraction from documents (`universal_loader`: PDF). |
-| `src/ragshelf/processing/` | Cleaning and chunking. |
-| `src/ragshelf/embeddings/` | Embedding models (BGE, SciBERT, their weighted combination). |
-| `src/ragshelf/store/` | Vector index over processed documents (FAISS). |
+| `src/ragshelf/documents/` | Normalized document blocks, reference separation, and local metadata extraction with sidecar overrides. |
+| `src/ragshelf/chunking/` | Structure-aware chunks measured with the local harrier tokenizer. |
+| `src/ragshelf/embed/` | Explicitly owned local harrier embedding worker. |
+| `src/ragshelf/index/` | Versioned LanceDB dense and BM25 snapshots. |
+| `src/ragshelf/ingest.py` | Incremental ingestion coordination and receipts. |
 | `src/ragshelf/retrieval/` | Reranking of search results. |
 | `src/ragshelf/llm/` | Chat clients behind one interface: the DeepSeek platform (default cloud provider), OpenRouter (alternative cloud provider), and llama-server (local). |
 | `src/ragshelf/generation/` | Answer generation from retrieved chunks. |
@@ -30,7 +31,7 @@ The project began as an unfinished prototype of a knowledge base of scientific a
 | `docs/requirements.md` | Confirmed product requirements. |
 | `ROADMAP.md`, `tasks/` | Planned milestones and task files ([format](docs/engineering/TASK_FORMAT.md)). |
 
-Code reads data paths relative to the repository root, so run it from there. `ragshelf ingest --parse-only` runs the scan/cache stage. Full index ingestion is planned for [T009](tasks/T009-ingest-command.md). The migrated library no longer supplies the old `article_<N>/` inputs expected by the prototype store; use the parse-only path while its replacement is developed.
+Code reads data paths relative to the repository root, so run it from there. `ragshelf ingest` builds or updates the whole library index. `ragshelf ingest --parse-only` runs only the scan/cache stage. The retired prototype loaders, chunker, embeddings, and FAISS store have been removed.
 
 ## Commands
 
@@ -41,9 +42,10 @@ venv\Scripts\ragshelf.exe --help        # the console script
 venv\Scripts\python.exe -m ragshelf --help   # the same through the module
 ```
 
-The CLI has five subcommands: `ingest`, `search`, `ask`, `eval`, and `inspect`. `inspect` works over the parse cache without loading any model: `ragshelf inspect <doc_id>` prints a document's metadata (with the source of each value) and its heading outline, and `ragshelf inspect --all` prints one full record per library document. It needs the cache from the stage below. The parse-only ingestion stage is available:
+The CLI has five subcommands: `ingest`, `search`, `ask`, `eval`, and `inspect`. `inspect` works over the parse cache without loading any model: `ragshelf inspect <doc_id>` prints a document's metadata (with the source of each value) and its heading outline, and `ragshelf inspect --all` prints one full record per library document. It needs the cache from the stage below. The ingestion commands are:
 
 ```powershell
+venv\Scripts\ragshelf.exe ingest
 venv\Scripts\ragshelf.exe ingest --parse-only
 ```
 
@@ -53,7 +55,11 @@ Parsing runs locally in process. PDF/image inputs use MinerU's `standard` tier; 
 
 The command prints per-document cache hit, parsed, or failed status and a total. Exit 0 means no failures; exit 1 means a batch or document failure. A valid cache hit verifies bundle checksums and does not load the MinerU model runtime. A miss parses a source snapshot, validates output and unchanged inputs, and publishes the completed bundle; runtime ownership and GPU cache are released after a parsing batch. See [data layout](docs/data-layout.md) for artifacts and [T005](tasks/T005-document-scan-and-parse-cache.md) for verification and current limitations.
 
-Bare `ingest`, `search`, `ask`, and `eval` remain placeholders: they print "not implemented yet" and exit with code 2 until their tasks in [ROADMAP.md](ROADMAP.md) are implemented.
+Full ingestion reports added, updated, removed, skipped, failed, parsed, and embedded chunk counts, plus stage times. Only changed documents are normalized, chunked, and embedded. Receipts include source bytes, sidecar bytes, the validated parse bundle, model revision, and configuration. Changing a sidecar updates that document; removing an original deletes its dense and lexical chunks. An unchanged run performs no parsing or embedding and loads no GPU model. Parsing finishes before the embedding worker loads; the worker loads once for the changed batch and exits before index writes. Metadata extraction is local and makes no cloud calls.
+
+Indexes are versioned by their complete manifest; changed model, parser/runtime, chunker, or configuration settings select a new index. Parse bundles remain reusable. Requested index versions are activated only after a complete successful batch, including a skip-only return to a previously built version. A failed rebuild preserves the previous active version; its completed candidate work can resume on retry. Successful document updates within an already active version remain individually atomic, without a whole-batch rollback guarantee. A nonempty all-failed library cannot activate an empty candidate. Failed documents retain their previous chunks and are retried; documents with no indexable body fail explicitly. Interrupted writes can repeat work safely because receipts are published after index mutations. Ingestion uses an exclusive `.ingest.lock`; a leftover lock after a killed process requires checking for active ingestion before removal. Old index generations remain on disk; automatic compaction is not implemented.
+
+`search`, `ask`, and `eval` remain placeholders: they print "not implemented yet" and exit with code 2 until their tasks in [ROADMAP.md](ROADMAP.md) are implemented.
 
 Tests use pytest, installed by the `dev` extra (`pip install -e ".[dev]"`; already pinned in `requirements.txt`):
 
@@ -80,9 +86,9 @@ Secrets are not settings: `load_secrets()` reads `DEEPSEEK_API_KEY` and `OPENROU
 
 Everything runs from inside the project: the interpreter (Python 3.14.10) lives in `.python/`, and `venv/` is created from it, so nothing is installed system-wide. Neither folder is published.
 
-`pyproject.toml` lists the direct dependencies; `requirements.txt` pins the exact versions installed in `venv/` (torch built for CUDA 13.0), with `ragshelf` itself installed in editable mode. Python 3.15 is not used yet because `faiss-cpu` publishes no Windows wheels for it.
+`pyproject.toml` lists the direct dependencies; `requirements.txt` pins the exact versions installed in `venv/` (torch built for CUDA 13.0), with `ragshelf` itself installed in editable mode. The retired FAISS, PyMuPDF, pdfplumber, langdetect, and tiktoken dependencies are removed. Python 3.15 compatibility of the remaining stack has not been evaluated; the verified environment remains Python 3.14.10.
 
-The selected models and tools are recorded in [docs/decisions/0001-model-stack.md](docs/decisions/0001-model-stack.md) together with measurements on the development PC. They are installed and downloaded locally, but the code still uses the prototype's models (except the cloud generation model) until the pipeline is reworked.
+The selected models and tools are recorded in [docs/decisions/0001-model-stack.md](docs/decisions/0001-model-stack.md) together with measurements on the development PC. The ingestion pipeline uses the selected local parser and harrier embedder. Retrieval and generation replacement remains tracked in the roadmap.
 
 Secrets go in `.env`; copy `.env.example`.
 

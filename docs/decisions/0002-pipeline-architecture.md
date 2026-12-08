@@ -126,3 +126,26 @@ display heading path is its first member's path; every heading remains in its
 body text. Captions stay whole; if a caption alone exceeds the maximum, chunking
 fails explicitly, since T007 permits oversize exceptions only for a single table,
 equation, or code block.
+
+## T009 technical clarification — 2026-12-08
+
+The orchestrator selected this clarification under the user's delegated technical
+decision authority after independent review reproduced configuration-switch
+failures. Ingestion builds or updates the requested manifest version without
+changing `data/index/current`. After all scanned documents have been handled
+successfully and receipts have been written, ingestion atomically activates that
+version. This final activation also runs when every document was skipped, so a
+return from configuration A to B and back to the existing A selects A correctly.
+Ordinary direct `IndexStore` mutations retain their existing immediate activation
+behavior; ingestion opts into deferred activation and uses explicit `activate()`.
+
+A failed preparation, embedding, or write does not activate a different requested
+version. The previously active version remains selected while a failed candidate
+keeps any completed generations/receipts for retry. A nonempty library whose
+documents all fail cannot activate an empty candidate; a genuinely empty library
+can successfully publish and activate an empty index without loading an embedding
+model. Within an already active manifest version, successful document mutations
+remain individually atomic and may be retained when a later document fails.
+There is no whole-batch rollback guarantee. Activation never temporarily selects
+a partial candidate and then restores the old pointer, and versions with different
+manifests are never mixed.

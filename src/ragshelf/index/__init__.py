@@ -62,12 +62,15 @@ class IndexStore:
 
     Construct with a complete manifest; open_current reuses the active manifest.
     Publication happens only after a successful upsert/delete, including an empty
-    upsert. A failed rebuild leaves the published generation untouched. Failed/stale
+    upsert. Publication selects current by default; activate_on_publish=False
+    defers that selection until activate(). A failed rebuild leaves the published
+    generation untouched. Failed/stale
     lock files need operator inspection; they are never removed speculatively.
     """
 
-    def __init__(self, root: Path, manifest: IndexManifest):
+    def __init__(self, root: Path, manifest: IndexManifest, *, activate_on_publish: bool = True):
         self.root = Path(root)
+        self.activate_on_publish = activate_on_publish
         # Isolate nested dictionaries from caller mutation.
         self._manifest_json = _json(asdict(manifest))
         self.index_id = manifest.index_id
@@ -151,6 +154,26 @@ class IndexStore:
         with self._writer():
             self._publish([r for r in self.rows() if r["doc_id"] != doc_id])
 
+    def activate(self) -> None:
+        """Atomically select this published version, even without new mutations.
+
+        Ingestion defers activation until its complete requested build succeeds.
+        Publication within an already active version stays atomic per document;
+        this is not a transaction rolling back a whole ingestion batch.
+        """
+        with self._writer():
+            generation = self._generation()
+            if generation is None or not generation.is_dir():
+                raise ValueError("Cannot activate an unpublished index")
+            if (self.path / "manifest.json").read_text(encoding="utf-8") != self._manifest_json:
+                raise ValueError("Cannot activate a mismatched manifest")
+            self._activate()
+
+    def _activate(self) -> None:
+        current = self.root / "current"
+        if not current.exists() or current.read_text(encoding="utf-8").strip() != self.index_id:
+            _atomic_text(current, self.index_id)
+
     def _schema(self):
         import pyarrow as pa
         return pa.schema([
@@ -194,9 +217,8 @@ class IndexStore:
                 (generation / "bm25-empty.json").write_text("{}", encoding="utf-8")
         _atomic_text(manifest_path, self._manifest_json)
         _atomic_text(self.path / "HEAD", generation.name)
-        current = self.root / "current"
-        if not current.exists() or current.read_text(encoding="utf-8").strip() != self.index_id:
-            _atomic_text(current, self.index_id)
+        if self.activate_on_publish:
+            self._activate()
 
     def dense_search(self, vector: Sequence[float], k: int = 10) -> list[dict]:
         import lancedb

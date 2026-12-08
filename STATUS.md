@@ -4,22 +4,22 @@ Updated: 2026-12-08
 
 ## Current Focus
 
-Active milestone: M2 — Persistent incremental index ([ROADMAP.md](ROADMAP.md)). [T008](tasks/T008-embedder-and-index-store.md) implementation is complete and in `review`, awaiting acceptance. It provides the local harrier embedder, an owned model worker and versioned paired LanceDB/BM25 generations. Independent embed and index reviews have no remaining findings after the confirmed lexical-token and RPC-timeout issues were fixed.
+M2 — Persistent incremental index has met its exit criteria and awaits acceptance ([ROADMAP.md](ROADMAP.md)). [T009](tasks/T009-ingest-command.md) is complete and in `review`; its activation and cleanup reviews have no remaining findings. Ingestion uses cached parsing and receipts, updates paired dense/lexical indexes, and activates the requested version only after successful completion. The prototype loader, chunker, embedders and store are removed; the Streamlit entrypoint displays its planned unavailable message until T019.
 
-Final-source checks: **793 passed, 2 deselected** in the fast suite; targeted checks **24 passed, 1 deselected**; slow checks **1 passed, 12 deselected**. Real English and Russian queries ranked the expected fixture first through LanceDB. Raw GPU memory measured **1,147 → 2,433 → 1,160 MiB** before load, after load and after unload, a **+13 MiB** difference. `lancedb==0.42.1` installed and imported on Python 3.14.10. Details and limits are in [T008 Result](tasks/T008-embedder-and-index-store.md#result).
+Final-source checks passed **804 tests, 2 deselected**; combined ingestion/store checks passed **24 cases**. The independent activation reviewer passed **35 targeted tests**, including receipt-save and activation-failure retry handling. The final installed CLI run took **4.601 s**, skipped all **21 documents**, and parsed/embedded/failed zero. Its active manifest matched the requested configuration; all **21 documents / 2,155 chunks** remained indexed and all **42 original and sidecar hashes** were unchanged. Prior real first-ingest and isolated synthetic add/sidecar/delete results remain in [T009 Result](tasks/T009-ingest-command.md#result).
 
-[T007](tasks/T007-structure-aware-chunker.md) is committed as `2d2e6ff` and remains in `review`, awaiting acceptance. Its independent fix review has no remaining findings. T001–T006, [T010](tasks/T010-gold-evaluation-set.md), and [T011](tasks/T011-query-translation.md) are already accepted and `done`; their task records own the acceptance and verification evidence. M1 exit criteria are met.
+[T007](tasks/T007-structure-aware-chunker.md) (`2d2e6ff`), [T008](tasks/T008-embedder-and-index-store.md) (`eb05947`) and T009 remain in `review`, awaiting acceptance. T001–T006, [T010](tasks/T010-gold-evaluation-set.md), and [T011](tasks/T011-query-translation.md) are already accepted and `done`; their task records own the acceptance and verification evidence. M1 exit criteria are met.
 
 ## Waiting on the User
 
-T007 and T008 await the user's acceptance or explicit delegated acceptance authority. The [T007 technical clarification](docs/decisions/0002-pipeline-architecture.md#t007-technical-clarification--2026-12-08) records the authorized technical decision; that authorization does not constitute final task acceptance.
+T007, T008 and T009, and M2 as a whole, await the user's acceptance or explicit delegated acceptance authority. The authorized [technical clarifications](docs/decisions/0002-pipeline-architecture.md) define qualified chunk identity and index activation/failure policy; they do not constitute final task acceptance.
 
-The reference-list extraction choice remains open: install Docker Desktop with WSL2 for GROBID, or retain the MinerU + LLM path. Until decided, use MinerU + LLM as recorded in [ADR 0002](docs/decisions/0002-pipeline-architecture.md).
+The reference-list extraction choice remains open: install Docker Desktop with WSL2 for GROBID, or retain the MinerU + LLM path. Until decided, use MinerU + LLM as recorded in ADR 0002.
 
 ## Obstacles
 
-No implementation blocker remains for T008. Writes rebuild complete paired snapshots; old generations remain for later compaction, and an abnormal writer exit can leave a lock requiring operator inspection. The model ownership registry covers cooperating adapters in this process. Production library indexing remains T009's scope.
+No implementation blocker remains for T009. A fresh requirements installation remains unverified: both ONNX distributions own 317 shared paths. Current DirectML and CPU providers passed verification; requirements and ADR 0001 retain provider checks and conditional repair guidance. The slow MinerU parser smoke was not rerun. Snapshot rebuild and retained-generation limits remain documented in T008 and T009.
 
 ## Next Step
 
-Delegate [T009](tasks/T009-ingest-command.md), the next dependency-ready task. T008's `review` status satisfies its dependency under [TASK_FORMAT.md](docs/engineering/TASK_FORMAT.md), without waiting for acceptance; synchronize T009's task and roadmap status when assigning execution. The orchestrator coordinates independent review and resource-efficient execution while subagents perform implementation, editing, testing and fixes. T012 still depends on T009 and T011.
+Delegate [T012](tasks/T012-hybrid-retrieval-and-search.md) in M3. T009's `review` status and accepted T011 satisfy its dependencies under [TASK_FORMAT.md](docs/engineering/TASK_FORMAT.md); synchronize its task and roadmap status when assigning execution. The orchestrator coordinates independent review and resource-efficient execution while subagents perform implementation, editing, testing and fixes. The existing one-off continuation remains active for 2026-12-08 09:47:47 Europe/Bratislava (08:47:47 UTC).
