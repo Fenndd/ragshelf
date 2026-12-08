@@ -77,7 +77,7 @@ def test_search_lifecycle_on_success_and_failure(tmp_path, monkeypatch):
     result = search('яблоки', settings, ScriptedChatClient(['language: ru\ntranslation: apples']))
     assert result.query.language == 'ru' and len(result.hits) == 3
     assert calls == ['load', 'unload']
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise RuntimeError('synthetic retrieval failure')
     monkeypatch.setattr(hybrid, 'retrieve', fail)
     with pytest.raises(RuntimeError):
@@ -90,12 +90,12 @@ def test_cli_results_and_private_failure_are_formatted(monkeypatch, capsys, tmp_
     import ragshelf.retrieve.hybrid as hybrid
     query = translate_query('apples', ScriptedChatClient(['language: en']))
     result = retrieve(query, make_store(tmp_path), FakeEmbedder(), Settings())
-    monkeypatch.setattr(hybrid, 'search', lambda *args: result)
+    monkeypatch.setattr(hybrid, 'search', lambda *args, **kwargs: result)
     assert main(['search', 'apples']) == 0
     output = capsys.readouterr().out
     assert 'document=0.txt page=1-2' in output
     assert all(label in output for label in ('chunk=', 'dense_rank=', 'lexical_rank=', 'fused_rank='))
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise RuntimeError('private query or source text')
     monkeypatch.setattr(hybrid, 'search', fail)
     assert main(['search', 'apples']) == 1

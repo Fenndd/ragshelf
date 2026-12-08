@@ -11,11 +11,20 @@ The repository-root `data/` directory holds local documents and everything deriv
 | `index/` | Versioned LanceDB/BM25 snapshots; `current` contains the active manifest-derived index ID. `.ingest.lock` serializes complete ingestion batches and `.writer.lock` serializes individual store mutations. |
 | `index/<index-id>/` | `manifest.json`, `HEAD` naming the published generation, `ingest-state.json` with versioned document fingerprints and chunk IDs, and retained `generations/<generation-id>/`. |
 | `index/<index-id>/generations/<generation-id>/` | `dense/` LanceDB table, `chunk_ids.json`, and `bm25/` lexical index (or `bm25-empty.json` when every chunk has an empty token vocabulary). Empty libraries need no BM25 artifact. |
+| `traces/YYYY-MM-DD.jsonl` | One UTF-8 JSON record per search attempt, grouped by the UTC start date. Contains query text and retrieval measurements; local and ignored by Git. `ragshelf search --no-trace` skips writing. |
 | `raw/` | Collected originals not yet queued for ingestion; excluded from the T005 migration. |
 | `experiments/chunking/` | Per-document outputs of the removed prototype script `chunk_experiment.py`, kept as reference; excluded from the T005 migration. |
 | `experiments/problem-cases/` | Documents on which extraction, reference splitting, or clustering failed, grouped by the problem observed; excluded from the T005 migration. |
 | `cache/t005-verification/` | Local ignored logs and content-free validation summary for the completed 21-document parse and unchanged cache-hit rerun. |
 | `migration-evidence/T005-2026-11-17.json` | Local, ignored migration evidence containing file/hash checks and the historical cleanup blocker. The subsequent 2026-11-18 cleanup verification is recorded in T005. |
+
+## Search traces
+
+`paths.traces` configures the trace directory (default `data/traces/`). Each search appends one line with `schema_version`, UTC `timestamp`, `configuration_hash` of the effective non-secret settings, `index_id`, `query` (original, English, language and translated flag), `candidates`, `result_ids`, `latency_seconds`, `status`, and `error_type`. The record uses an explicit field list; it does not serialize settings, credentials, document text, provider replies or exception messages. Queries themselves are retained, so traces are private local data.
+
+Each candidate has a `chunk_id`, one-based `rank`, and `score`. Dense scores are raw cosine distances (lower is better); lexical scores are raw BM25 values (higher is better). Fusion scores are reciprocal-rank-fusion values, with the original `dense_rank` and `lexical_rank` (null when absent). Rerank scores are relevance values in [0, 1], with the candidate's original `fused_rank`. The trace retains every dense and lexical candidate and their full fused union, plus every scored candidate up to `retrieval.rerank_depth`; `result_ids` lists only the returned top `retrieval.context_top_n`. Later evaluation can inspect candidates beyond the displayed results.
+
+Stage durations use monotonic elapsed seconds: `index_open`, `translation` (including local server startup when needed), `embedding_load` (including release of the translation server when switching to the embedder), `snapshot`, `query_embedding`, `dense`, `lexical`, `fusion`, `embedding_unload`, `reranker_load`, `rerank`, and `cleanup` (release of any remaining active model, including after failure). `total` covers the search and model cleanup, excluding JSONL serialization and append. Skipped stages are absent; started stages retain their elapsed time even on failure. Empty indexes have empty candidate lists. Failed searches retain available stage data with `status: "error"`, only the exception class in `error_type`, and null values for query translation/index identity when those steps did not complete. A trace write failure makes the command fail with a type-only diagnostic; it cannot guarantee a persisted record if storage is unavailable. `--no-trace` also suppresses failure records and never creates the trace directory.
 
 ## Parse cache
 

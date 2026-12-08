@@ -113,7 +113,7 @@ def _search(args: argparse.Namespace) -> int:
 
     _robust_output()
     try:
-        result = search(args.query, load_settings())
+        result = search(args.query, load_settings(), no_trace=args.no_trace)
     except Exception as exc:
         # Provider/model errors can include query or document text.
         print(f"ragshelf search: {type(exc).__name__}; search failed", file=sys.stderr)
@@ -169,6 +169,7 @@ def build_parser() -> argparse.ArgumentParser:
             continue
         if name == "search":
             subparser.add_argument("query", help="Query to translate to English and retrieve.")
+            subparser.add_argument("--no-trace", action="store_true", help="Do not append a local query trace.")
             subparser.set_defaults(handler=_search)
             continue
         # Placeholder until the subcommand defines its arguments: takes positional
