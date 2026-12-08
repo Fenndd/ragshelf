@@ -138,3 +138,22 @@ def test_cannot_activate_unpublished_or_mismatched_version(tmp_path):
     with pytest.raises(ValueError, match="mismatched"):
         store.activate()
     assert not (tmp_path / "current").exists()
+
+
+def test_snapshot_pins_all_reads_and_rejects_writes(tmp_path):
+    store = IndexStore(tmp_path, manifest())
+    fake = FakeEmbedder()
+    original = chunk()
+    store.upsert(original.doc_id, [original], fake)
+    view = store.snapshot()
+    store.upsert(original.doc_id, [chunk(text='replacement')], fake)
+    assert view.rows()[0]['id'] == original.id
+    assert view.lexical_search('orchard')[0][0] == original.id
+    assert view.dense_search(fake.embed_queries(['orchard'])[0])[0]['id'] == original.id
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    for mutation in (lambda: view.delete(original.doc_id), lambda: view.activate(),
+                     lambda: view.upsert(original.doc_id, [], fake)):
+        with pytest.raises(RuntimeError, match='read only'):
+            mutation()
+    assert before == {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    assert view.snapshot().rows()[0]['id'] == original.id

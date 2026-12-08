@@ -107,6 +107,32 @@ def _inspect(args: argparse.Namespace) -> int:
     return status
 
 
+def _search(args: argparse.Namespace) -> int:
+    from ragshelf.config import load_settings
+    from ragshelf.retrieve.hybrid import search
+
+    _robust_output()
+    try:
+        result = search(args.query, load_settings())
+    except Exception as exc:
+        # Provider/model errors can include query or document text.
+        print(f"ragshelf search: {type(exc).__name__}; search failed", file=sys.stderr)
+        return 1
+    print(f"Query language: {result.query.language}; translated: {result.query.translated}")
+    print(f"English query: {result.query.english}")
+    print(f"Results: {len(result.hits)}")
+    for rank, hit in enumerate(result.hits, 1):
+        chunk, stages = hit.chunk, hit.ranks
+        pages = chunk["page_span"]
+        page = "unknown" if pages is None else "-".join(map(str, pages))
+        dense = stages.dense_rank if stages.dense_rank is not None else "-"
+        lexical = stages.lexical_rank if stages.lexical_rank is not None else "-"
+        print(f"[{rank}] chunk={stages.chunk_id} document={chunk['doc_id']} page={page} "
+              f"dense_rank={dense} lexical_rank={lexical} fused_rank={rank} rrf={stages.score:.8f}")
+        print(chunk["text"])
+    return 0
+
+
 def _robust_output() -> None:
     # Redirected output defaults to the locale code page on Windows, which cannot hold every title or
     # author. Switch such a stream to UTF-8. A terminal keeps its encoding (the Windows NUL device
@@ -139,6 +165,10 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--all", action="store_true", help="Print a table for every library document.")
             subparser.add_argument("--chunks", action="store_true", help="Print content-free chunk token statistics.")
             subparser.set_defaults(handler=_inspect)
+            continue
+        if name == "search":
+            subparser.add_argument("query", help="Query to translate to English and retrieve.")
+            subparser.set_defaults(handler=_search)
             continue
         # Placeholder until the subcommand defines its arguments: takes positional
         # arguments and whatever follows the first one. An unknown option before

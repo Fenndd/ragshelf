@@ -39,7 +39,7 @@ Exit criteria:
 | [T008](tasks/T008-embedder-and-index-store.md) | Add the embedder and the versioned index store | T007 | review |
 | [T009](tasks/T009-ingest-command.md) | Wire the ingest command and remove the replaced prototype | T008 | review |
 
-T005 was accepted by the user on 2026-11-18 after all five acceptance criteria were verified (including the migration cleanup). T006 was accepted on 2026-11-19. T007 completed implementation and verification on 2026-12-08 under the user's authorization to continue autonomously through delegated execution; it is in review awaiting acceptance. Its independent fix review has no remaining findings. T008 completed implementation and verification on 2026-12-08 and is in review awaiting acceptance; both independent unit reviews have no remaining findings. T009 completed implementation and verification on 2026-12-08 and is in review awaiting acceptance; fresh activation and cleanup reviews have no remaining findings. M2 exit criteria are met pending acceptance, with evidence in [T009 Result](tasks/T009-ingest-command.md#result). T012 is next under the review-dependency rules. See [T005 Result](tasks/T005-document-scan-and-parse-cache.md#result) and [T006 Result](tasks/T006-document-model-and-metadata.md#result).
+T005 was accepted by the user on 2026-11-18 after all five acceptance criteria were verified (including the migration cleanup). T006 was accepted on 2026-11-19. T007 completed implementation and verification on 2026-12-08 under the user's authorization to continue autonomously through delegated execution; it is in review awaiting acceptance. Its independent fix review has no remaining findings. T008 completed implementation and verification on 2026-12-08 and is in review awaiting acceptance; both independent unit reviews have no remaining findings. T009 completed implementation and verification on 2026-12-08 and is in review awaiting acceptance; fresh activation and cleanup reviews have no remaining findings. M2 exit criteria are met pending acceptance, with evidence in [T009 Result](tasks/T009-ingest-command.md#result). T012 completed implementation and verification on 2026-12-08 and is in review awaiting acceptance; its independent review has no findings. T013 is next under the review-dependency rules. See [T005 Result](tasks/T005-document-scan-and-parse-cache.md#result) and [T006 Result](tasks/T006-document-model-and-metadata.md#result).
 
 ## M3 — Retrieval with an evaluation baseline
 
@@ -55,7 +55,7 @@ Exit criteria:
 | --- | --- | --- | --- |
 | [T010](tasks/T010-gold-evaluation-set.md) | Build the gold evaluation set | T005 | done |
 | [T011](tasks/T011-query-translation.md) | Add query translation to English | T004 | done |
-| [T012](tasks/T012-hybrid-retrieval-and-search.md) | Add hybrid retrieval with RRF and the search command | T009, T011 | planned |
+| [T012](tasks/T012-hybrid-retrieval-and-search.md) | Add hybrid retrieval with RRF and the search command | T009, T011 | review |
 | [T013](tasks/T013-reranker-and-model-lifecycle.md) | Add the reranker and the model lifecycle | T012 | planned |
 | [T014](tasks/T014-query-tracing.md) | Trace every query | T013 | planned |
 | [T015](tasks/T015-retrieval-evaluation.md) | Evaluate retrieval and record the baseline | T010, T014 | planned |

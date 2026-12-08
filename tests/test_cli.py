@@ -7,7 +7,7 @@ import pytest
 from ragshelf.cli import main
 
 SUBCOMMANDS = ["ingest", "search", "ask", "eval", "inspect"]
-PLACEHOLDERS = ["search", "ask", "eval"]
+PLACEHOLDERS = ["ask", "eval"]
 
 
 def test_help_lists_the_subcommands(capsys):
@@ -20,7 +20,7 @@ def test_help_lists_the_subcommands(capsys):
         assert name in out
 
 
-@pytest.mark.parametrize("argv", [[name] for name in PLACEHOLDERS] + [["search", "x"]])
+@pytest.mark.parametrize("argv", [[name] for name in PLACEHOLDERS])
 def test_subcommand_is_not_implemented(argv, capsys):
     assert main(argv) == 2
     assert "not implemented yet" in capsys.readouterr().err
@@ -49,7 +49,7 @@ def test_importing_the_module_entry_point_does_not_run_the_cli():
 
 def test_module_entry_point_matches_the_console_script():
     result = subprocess.run(
-        [sys.executable, "-m", "ragshelf", "search", "x"],
+        [sys.executable, "-m", "ragshelf", "ask", "x"],
         capture_output=True,
         text=True,
     )

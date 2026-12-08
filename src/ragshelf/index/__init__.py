@@ -94,6 +94,8 @@ class IndexStore:
 
     @contextmanager
     def _writer(self):
+        if hasattr(self, "_snapshot_generation"):
+            raise RuntimeError("Index snapshot is read only")
         self.root.mkdir(parents=True, exist_ok=True)
         lock = self.root / ".writer.lock"
         try:
@@ -107,6 +109,8 @@ class IndexStore:
             lock.unlink()
 
     def _generation(self) -> Path | None:
+        if hasattr(self, "_snapshot_generation"):
+            return self._snapshot_generation
         head = self.path / "HEAD"
         if not head.exists():
             return None
@@ -114,6 +118,12 @@ class IndexStore:
         if len(name) != 32 or any(c not in "0123456789abcdef" for c in name):
             raise ValueError("Invalid generation ID")
         return self.path / "generations" / name
+
+    def snapshot(self):
+        """Return a read-only view pinned to the current published generation."""
+        view = IndexStore(self.root, self.manifest)
+        view._snapshot_generation = self._generation()
+        return view
 
     def rows(self) -> list[dict]:
         import lancedb
