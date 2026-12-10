@@ -2,7 +2,7 @@
 
 Retrieval-augmented generation (RAG) over a personal library of text documents.
 
-The project began as an unfinished prototype of a knowledge base of scientific articles. It is being turned into a general RAG project for PDF and other text documents. The ingestion pipeline scans originals, reuses local parse caches, normalizes documents, chunks with the harrier tokenizer, and persists harrier vectors and BM25. Retrieval and generation are developed in later roadmap tasks. The Streamlit app is unavailable until T019; use the CLI.
+The project began as an unfinished prototype of a knowledge base of scientific articles. It is being turned into a general RAG project for PDF and other text documents. The ingestion pipeline scans originals, reuses local parse caches, normalizes documents, chunks with the harrier tokenizer, and persists harrier vectors and BM25. Hybrid retrieval (dense and BM25 fused with reciprocal rank fusion, then a reranker) is available as `ragshelf search`, and `ragshelf eval retrieval` measures it on a multilingual gold set; the local baseline is in [docs/evaluation/baseline.md](docs/evaluation/baseline.md). The grounded answer-generation core exists, but `ragshelf ask` is not wired up yet. Task state is in [STATUS.md](STATUS.md). The Streamlit app is unavailable until T019; use the CLI.
 
 ## Layout
 
@@ -15,9 +15,13 @@ The project began as an unfinished prototype of a knowledge base of scientific a
 | `src/ragshelf/embed/` | Explicitly owned local harrier embedding worker. |
 | `src/ragshelf/index/` | Versioned LanceDB dense and BM25 snapshots. |
 | `src/ragshelf/ingest.py` | Incremental ingestion coordination and receipts. |
-| `src/ragshelf/retrieval/` | Reranking of search results. |
+| `src/ragshelf/retrieve/` | Query path: query translation, dense and BM25 hybrid search, reciprocal rank fusion, and reranking. |
+| `src/ragshelf/models/` | Owned lifecycle of loaded models (embedding and reranker workers, local llama-server). |
+| `src/ragshelf/trace.py` | Local JSONL search traces; see [data layout](docs/data-layout.md#search-traces). |
+| `src/ragshelf/context.py`, `src/ragshelf/generate/`, `src/ragshelf/prompts/` | Context assembly, the grounded answer-generation core, and versioned prompts. |
+| `src/ragshelf/eval/` | Gold set loading and retrieval evaluation; see [docs/evaluation/](docs/evaluation/retrieval.md). |
 | `src/ragshelf/llm/` | Chat clients behind one interface: the DeepSeek platform (default cloud provider), OpenRouter (alternative cloud provider), and llama-server (local). |
-| `src/ragshelf/generation/` | Answer generation from retrieved chunks. |
+| `src/ragshelf/generation/` | Prototype paragraph drafting, to be removed when `ask` is integrated ([T017](tasks/T017-grounded-answers.md)). |
 | `src/ragshelf/app/` | Streamlit user interface. |
 | `src/ragshelf/cli.py` | The `ragshelf` command-line interface; see [Commands](#commands). |
 | `src/ragshelf/config.py`, `ragshelf.toml` | Typed configuration and its file; see [Configuration](#configuration). |
@@ -59,7 +63,14 @@ Full ingestion reports added, updated, removed, skipped, failed, parsed, and emb
 
 Indexes are versioned by their complete manifest; changed model, parser/runtime, chunker, or configuration settings select a new index. Parse bundles remain reusable. Requested index versions are activated only after a complete successful batch, including a skip-only return to a previously built version. A failed rebuild preserves the previous active version; its completed candidate work can resume on retry. Successful document updates within an already active version remain individually atomic, without a whole-batch rollback guarantee. A nonempty all-failed library cannot activate an empty candidate. Failed documents retain their previous chunks and are retried; documents with no indexable body fail explicitly. Interrupted writes can repeat work safely because receipts are published after index mutations. Ingestion uses an exclusive `.ingest.lock`; a leftover lock after a killed process requires checking for active ingestion before removal. Old index generations remain on disk; automatic compaction is not implemented.
 
-`search`, `ask`, and `eval` remain placeholders: they print "not implemented yet" and exit with code 2 until their tasks in [ROADMAP.md](ROADMAP.md) are implemented.
+Retrieval and evaluation:
+
+```powershell
+venv\Scripts\ragshelf.exe search "<query>"            # add --no-trace to skip the local trace
+venv\Scripts\ragshelf.exe eval retrieval               # options: --gold, --output, --baseline
+```
+
+`search` translates the query to English when needed, runs hybrid retrieval and reranking, prints the top chunks and appends a local trace ([data layout](docs/data-layout.md#search-traces)). `eval retrieval` runs the gold set in every language and reports recall, MRR and nDCG per stage ([method](docs/evaluation/retrieval.md), [baseline](docs/evaluation/baseline.md)). `ask` and answer evaluation (`eval` without a mode) are still placeholders: they print "not implemented yet" and exit with code 2 until their tasks in [ROADMAP.md](ROADMAP.md) are implemented.
 
 Tests use pytest, installed by the `dev` extra (`pip install -e ".[dev]"`; already pinned in `requirements.txt`):
 
@@ -88,7 +99,7 @@ Everything runs from inside the project: the interpreter (Python 3.14.10) lives 
 
 `pyproject.toml` lists the direct dependencies; `requirements.txt` pins the exact versions installed in `venv/` (torch built for CUDA 13.0), with `ragshelf` itself installed in editable mode. The retired FAISS, PyMuPDF, pdfplumber, langdetect, and tiktoken dependencies are removed. Python 3.15 compatibility of the remaining stack has not been evaluated; the verified environment remains Python 3.14.10.
 
-The selected models and tools are recorded in [docs/decisions/0001-model-stack.md](docs/decisions/0001-model-stack.md) together with measurements on the development PC. The ingestion pipeline uses the selected local parser and harrier embedder. Retrieval and generation replacement remains tracked in the roadmap.
+The selected models and tools are recorded in [docs/decisions/0001-model-stack.md](docs/decisions/0001-model-stack.md) together with measurements on the development PC. The ingestion and retrieval pipelines use the selected local parser, harrier embedder and Qwen3 reranker. Integration of answer generation remains tracked in the roadmap.
 
 Secrets go in `.env`; copy `.env.example`.
 
