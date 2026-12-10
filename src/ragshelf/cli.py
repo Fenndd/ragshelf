@@ -149,6 +149,30 @@ def _robust_output() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
 
+def _eval_retrieval(args: argparse.Namespace) -> int:
+    from pathlib import Path
+    from ragshelf.config import load_settings
+    from ragshelf.eval.retrieval import run_retrieval, save_report
+
+    try:
+        settings = load_settings()
+        output = args.output or settings.paths.eval / "retrieval-metrics.json"
+
+        def progress(phase, completed, total):
+            if completed == 1 or completed % 10 == 0 or completed == total:
+                print(f"Evaluation {phase}: {completed}/{total}", flush=True)
+
+        report = run_retrieval(settings, gold=args.gold, progress=progress)
+        save_report(report, Path(output), args.baseline)
+    except Exception as exc:
+        # Gold/model/transport exceptions may contain private content.
+        print(f"ragshelf eval retrieval: {type(exc).__name__}; evaluation failed", file=sys.stderr)
+        return 1
+    print(f"Evaluation complete: {report['counts']['queries']} queries; "
+          f"configuration_hash={report['configuration_hash']}; index_id={report['index_id']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ragshelf",
@@ -171,6 +195,17 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("query", help="Query to translate to English and retrieve.")
             subparser.add_argument("--no-trace", action="store_true", help="Do not append a local query trace.")
             subparser.set_defaults(handler=_search)
+            continue
+        if name == "eval":
+            from pathlib import Path
+
+            subparser.set_defaults(handler=_not_implemented)
+            modes = subparser.add_subparsers(dest="eval_mode")
+            retrieval = modes.add_parser("retrieval", help="Evaluate all gold languages using the local route.")
+            retrieval.add_argument("--gold", type=Path, help="Default: <paths.eval>/gold.jsonl")
+            retrieval.add_argument("--output", type=Path, help="Default: <paths.eval>/retrieval-metrics.json")
+            retrieval.add_argument("--baseline", type=Path, help="Saved metrics JSON to compare against.")
+            retrieval.set_defaults(handler=_eval_retrieval)
             continue
         # Placeholder until the subcommand defines its arguments: takes positional
         # arguments and whatever follows the first one. An unknown option before

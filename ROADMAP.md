@@ -58,7 +58,7 @@ Exit criteria:
 | [T012](tasks/T012-hybrid-retrieval-and-search.md) | Add hybrid retrieval with RRF and the search command | T009, T011 | review |
 | [T013](tasks/T013-reranker-and-model-lifecycle.md) | Add the reranker and the model lifecycle | T012 | partial |
 | [T014](tasks/T014-query-tracing.md) | Trace every query | T013 | review |
-| [T015](tasks/T015-retrieval-evaluation.md) | Evaluate retrieval and record the baseline | T010, T014 | in_progress |
+| [T015](tasks/T015-retrieval-evaluation.md) | Evaluate retrieval and record the baseline | T010, T014 | review |
 
 T010 was accepted by the user and its branch merged locally on 2026-11-19. T011 was accepted after its scripted tests and 20-query cloud review; the local-model translation limitations remain recorded in [T011 Result](tasks/T011-query-translation.md#result).
 
