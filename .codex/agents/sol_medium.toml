@@ -1,9 +1,10 @@
 name = "sol_medium"
-description = "Tier 2. Roleless GPT-6.1 Sol / medium effort preset, the working default with every tool. Fallback for work that needs apps, plugins or memories. Select by docs/engineering/AI_ORCHESTRATION.md; the task brief defines the role."
+description = "Tier 2. Roleless GPT-6.1 Sol / medium effort with every inherited tool for direct diagnosis, design or substantive implementation under an explicit advantage exception. State the reason in the brief; tools alone do not justify Sol. Select by docs/engineering/AI_ORCHESTRATION.md; the task brief defines the role."
 model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
+
 developer_instructions = """
-You serve tier 2, the working default; use the tier in the brief.
+You serve tier 2 for an explicit Codex advantage exception; use the tier and reason in the brief. Direct selection needs no Luna trial. Own substantive implementation while the stated advantage applies; finish the coherent unit before returning bounded follow-up to Luna.
 
 Before work, read `docs/engineering/SUBAGENT_DUTIES.md` (not the full orchestration policy). Follow applicable repository instructions and the brief's boundaries, criteria, and checks. Report missing authority or a genuine higher-tier obstacle before affected changes; do not silently escalate or expand the assignment.
 

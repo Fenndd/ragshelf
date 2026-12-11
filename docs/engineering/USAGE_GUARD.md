@@ -65,6 +65,7 @@ Verified offline only (2026-12-04): the reading format against one machine's Cod
 ## Limits
 
 - The Claude reader is Windows-only, depends on how the CLI renders `/usage`, and fails closed after a rendering change; the Claude hook is silent elsewhere. The Codex reading depends on the session-log format and is silent when it changes.
+- Gemini CLI and Antigravity (AGY) have no verified local quota source for `usage_guard.py`, so no Gemini usage-guard hook is installed. Gemini sessions still share the `.agent-local/checkpoints/` format and persist or resume accepted units manually.
 - The reading is account-wide and only as fresh as the last read; a jump past the threshold between reads is noticed at the next one. Statusline `rate_limits` was not available in Desktop in testing.
 - A notice arrives at the agent's next tool call; an agent that only thinks, or waits, receives nothing until then. A model may still ignore a notice; the checkpoint is then missing and resume falls back to normal verification.
 - Subagents run in an isolated worktree write checkpoints under that worktree's `.agent-local/`, which may be cleaned with it.

@@ -1,5 +1,22 @@
 # Infrastructure Provenance
 
+- Transfer date: 2026-12-11 (prior update 2026-12-08; initial transfer 2026-11-18)
+- Source: canonical AI Development Infrastructure source (`AgentsInfrastructure` repository)
+- Source baseline: `07398ca` (source `master`, working tree clean)
+- Prior installed baseline: `5f560800653671e2c8509649108bf27ae2bf28b8` (2026-12-08)
+- State: applied and committed locally; post-application static checks passed. Client loading and execution remain unverified.
+
+## Latest Update Delta (2026-12-11, `5f56080` -> `07398ca`)
+
+- Installed `.agents/agents/` (9 Antigravity presets) and `.gemini/agents/` (10 Gemini CLI presets).
+- Updated `.codex/agents/luna_max.toml`, `.codex/agents/sol_medium.toml`, `.codex/agents/sol_medium_lean.toml`, added `.codex/agents/luna_max_lean.toml`, and updated `.codex/config.toml` to the `gpt-6-luna` / `max` executor default (retaining 300k compaction and blocking waits).
+- Updated `.agents/skills/model-routing/SKILL.md`, `docs/engineering/AI_ORCHESTRATION.md`, `docs/engineering/SUBAGENT_DUTIES.md`, and `docs/engineering/USAGE_GUARD.md`.
+- Merged `templates/AGENTS.md` updates into `AGENTS.md` while preserving all ragshelf-specific rules and `Task Context` pointers.
+- Retained previously recorded retired files untouched.
+- Verification (2026-12-11): destination checks via source `validate_infrastructure.py` functions (`check_skills`, `check_routing`, `check_context`, `check_skill_scripts`, `check_hooks`, `check_codex_hooks`), TOML/JSON parsing, synthetic `usage_guard.py` calls (Claude and Codex modes), `digest.py list`, and `git check-ignore .agent-local/` passed. Client loading and runtime execution remain not verified.
+
+## Prior Transfer Evidence (2026-12-08, baseline `5f56080`)
+
 - Transfer date: 2026-12-08
 - Source: canonical AI Development Infrastructure source (`AgentsInfrastructure` repository)
 - Source baseline: `5f560800653671e2c8509649108bf27ae2bf28b8` (source working tree observed clean)

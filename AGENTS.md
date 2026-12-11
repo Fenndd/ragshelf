@@ -38,7 +38,7 @@ Add rows here for security and test strategy as those documents are created. Do 
 
 - Do not create source code, dependencies, or infrastructure as part of repository preparation alone. Implementation requires requirements and a separate development task. An explicit request to install or update agent infrastructure authorizes that infrastructure work.
 - A brief plan is enough for a small change; break complex work into verifiable results.
-- Choose checks based on the risk and substance of the changes. Use real project commands; if they do not exist yet, say so instead of inventing commands or successful results.
+- Choose checks at the coherent unit boundary by risk. Reuse passing checks while relevant source is unchanged; skip per-edit tests or a full suite when narrower evidence suffices. Use real commands; report missing checks honestly.
 - Commit finished work locally when it is finished: when a tracked task's implementation is complete, commit its finished files as one coherent result before moving on, unless the user said otherwise. Do not hold finished work for an end-of-batch commit; the working tree should hold only unfinished work. Where finished and unfinished changes share a file, commit only the finished part. Pushing and opening pull requests remain separate steps that need the user's authorization.
 - Implementation completion is confirmed by meeting the task criteria and performing the checks. Distinguish between "verified," "not verified," and "check failed." For tracked tasks, completion enters `review`, or `partial` when a criterion or required check remains open; `done` also requires acceptance under the project's explicit authority rules.
 - Update related documents if facts change. In projects using `STATUS.md`, update it when the phase, a significant result, an obstacle, or the next step changes.
@@ -46,7 +46,7 @@ Add rows here for security and test strategy as those documents are created. Do 
 
 ## Subagents
 
-For substantial work, use the `model-routing` skill and `docs/engineering/AI_ORCHESTRATION.md`: delegate coherent results at the lowest fitting tier, size fan-out by distinct results, and keep orchestration and integration with the orchestrator. Every brief states tier, boundaries, criteria and checks, and tells the executor to read only `docs/engineering/SUBAGENT_DUTIES.md`. Executors return a compact structured result, not logs. Do not set agent quotas. Implementation stays roleless; use a predeclared role preset in `.claude/agents/` (Claude) or `.codex/agents/` (Codex) only for its recurring task, and add a role only by the test in the orchestration policy. Active tool and session limits take precedence. On a `[usage guard]` notice (see `docs/engineering/USAGE_GUARD.md`) or a usage-limit refusal, write your checkpoint (format in `docs/engineering/SUBAGENT_DUTIES.md`), launch only planned units, record each new subagent in `orchestrator.md`, and continue. After a reset or in a fresh session read `.agent-local/checkpoints/` first, do not re-verify accepted units, and resume the interrupted session or run instead of relaunching finished work.
+For substantial delegation use `model-routing` and `docs/engineering/AI_ORCHESTRATION.md`. Choose model tier from reasoning difficulty and checks, independently of tool requirements; use the minimum verified per-child capability the client supports, and put task rules in briefs and named skills. Prefer Luna (Codex) or Hydrogen (Gemini) for bounded known-contract work; Sol or Neon needs a concrete advantage or independent review. Tools alone never justify tier 2. Claude keeps Haiku for collection and Sonnet as its default. Briefs state contract, constraints, boundaries, proportionate checks, exception reason and output; tell executors to read `docs/engineering/SUBAGENT_DUTIES.md`. Keep work coherent and roleless; add presets only for recurring tasks under the policy's test. Follow `USAGE_GUARD.md` and duty checkpoints on notices or refusals; resume persisted units after reset.
 
 ## Command Output and Review State
 
@@ -56,7 +56,7 @@ For substantial work, use the `model-routing` skill and `docs/engineering/AI_ORC
 
 ## Project Skills
 
-Canonical project skills live in `.agents/skills/`. For each one, keep a thin Claude Code entrypoint in `.claude/skills/<name>/SKILL.md` with the same `name` and `description` that points to the canonical file. Create new project skills the same way.
+Canonical project skills live in `.agents/skills/` (discovered natively by Codex, Gemini CLI and Antigravity). For each one, keep a thin Claude Code entrypoint in `.claude/skills/<name>/SKILL.md` with the same `name` and `description` pointing to the canonical file. Create new project skills the same way.
 
 ## Action Boundaries
 

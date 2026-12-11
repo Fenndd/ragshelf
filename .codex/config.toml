@@ -5,8 +5,8 @@
 model_auto_compact_token_limit = 300000
 
 [agents]
-default_subagent_model = "gpt-6.1-sol"
-default_subagent_reasoning_effort = "medium"
+default_subagent_model = "gpt-6-luna"
+default_subagent_reasoning_effort = "max"
 
 # The orchestrator blocks on wait_agent instead of polling with sleep: the
 # sleep tool is off and a wait lasts 5-30 minutes unless an agent reports
